@@ -1,0 +1,24 @@
+{
+  "_comment": "Add this to your Claude Desktop config file.",
+  "_comment_location_macos": "~/Library/Application Support/Claude/claude_desktop_config.json",
+  "_comment_location_windows": "%APPDATA%\\Claude\\claude_desktop_config.json",
+
+  "mcpServers": {
+
+    "stexa-voice-apikey": {
+      "_comment": "Option A: API key (simpler, for personal use)",
+      "url": "https://stexa.ru/mcp/v1/jsonrpc",
+      "headers": {
+        "Authorization": "Bearer stx_live_YOUR_KEY_HERE"
+      }
+    },
+
+    "stexa-voice-oauth": {
+      "_comment": "Option B: OAuth 2.1 (recommended for teams/production)",
+      "_comment_2": "Claude Desktop will open a browser for consent on first use.",
+      "url": "https://stexa.ru/mcp/v1/jsonrpc",
+      "auth": "oauth2"
+    }
+
+  }
+}

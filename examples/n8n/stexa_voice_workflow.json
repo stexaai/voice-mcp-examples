@@ -1,0 +1,194 @@
+{
+  "name": "Stexa Voice MCP — Outbound Call Example",
+  "nodes": [
+    {
+      "id": "webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "stexa-call",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "stexa-call-webhook"
+    },
+    {
+      "id": "make-call",
+      "name": "Make Outbound Call",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "https://stexa.ru/mcp/v1/jsonrpc",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer stx_live_YOUR_KEY_HERE"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({\n  jsonrpc: '2.0',\n  id: 1,\n  method: 'tools/call',\n  params: {\n    name: 'stexa_call_outbound',\n    arguments: {\n      phone: $json.phone,\n      wait_for_completion: true,\n      vars: {\n        name: $json.client_name || '',\n        date: $json.appointment_date || ''\n      }\n    }\n  }\n}) }}",
+        "options": {
+          "timeout": 95000
+        }
+      }
+    },
+    {
+      "id": "extract-result",
+      "name": "Extract Call Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300],
+      "parameters": {
+        "jsCode": "// Unwrap MCP JSON-RPC envelope\nconst response = $input.first().json;\n\nif (response.error) {\n  return [{\n    json: {\n      success: false,\n      error: response.error.message,\n      error_code: response.error.code\n    }\n  }];\n}\n\n// Parse the tool result from content[0].text\nlet toolResult;\ntry {\n  const contentText = response.result?.content?.[0]?.text;\n  toolResult = JSON.parse(contentText);\n} catch (e) {\n  toolResult = response.result;\n}\n\nreturn [{\n  json: {\n    success: true,\n    call_id: toolResult.call_id,\n    status: toolResult.status,\n    duration_s: toolResult.duration_s,\n    transcript: toolResult.transcript || toolResult.partial_transcript || [],\n    summary: toolResult.summary || '',\n    ended_reason: toolResult.ended_reason || ''\n  }\n}];"
+      }
+    },
+    {
+      "id": "check-success",
+      "name": "Call Completed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [900, 300],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "status-check",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "completed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "respond-success",
+      "name": "Respond — Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1120, 200],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({\n  ok: true,\n  call_id: $json.call_id,\n  duration_s: $json.duration_s,\n  summary: $json.summary,\n  transcript: $json.transcript\n}) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "respond-failure",
+      "name": "Respond — Failed/Timeout",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1120, 420],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({\n  ok: false,\n  call_id: $json.call_id,\n  status: $json.status,\n  ended_reason: $json.ended_reason,\n  error: $json.error || null\n}) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Make Outbound Call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Make Outbound Call": {
+      "main": [
+        [
+          {
+            "node": "Extract Call Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Call Result": {
+      "main": [
+        [
+          {
+            "node": "Call Completed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Completed?": {
+      "main": [
+        [
+          {
+            "node": "Respond — Success",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond — Failed/Timeout",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": ["stexa", "voice", "mcp", "telephony"],
+  "triggerCount": 1,
+  "updatedAt": "2026-05-25T00:00:00.000Z",
+  "versionId": "1",
+  "_readme": [
+    "HOW TO USE:",
+    "1. Import this file into n8n via Workflows → Import from file",
+    "2. Open the 'Make Outbound Call' node",
+    "3. Replace stx_live_YOUR_KEY_HERE in the Authorization header",
+    "4. Activate the workflow",
+    "5. POST to the webhook URL with JSON body:",
+    "   { \"phone\": \"+79991234567\", \"client_name\": \"Ivan\", \"appointment_date\": \"Tuesday at 3pm\" }",
+    "",
+    "The workflow will:",
+    "  - Call the phone number using Stexa AI bot",
+    "  - Wait up to 90s for the call to complete",
+    "  - Return the full transcript and AI summary",
+    "",
+    "Get your API key at: https://stexa.ru/cabinet/mcp-server"
+  ]
+}

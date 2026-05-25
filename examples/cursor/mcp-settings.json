@@ -1,0 +1,16 @@
+{
+  "_comment": "Save as .cursor/mcp.json in your project root, or ~/.cursor/mcp.json globally.",
+  "_comment_docs": "https://docs.cursor.com/context/model-context-protocol",
+
+  "mcpServers": {
+
+    "stexa-voice": {
+      "_comment": "API key auth — replace stx_live_YOUR_KEY_HERE with your key from stexa.ru/cabinet/mcp-server",
+      "url": "https://stexa.ru/mcp/v1/jsonrpc",
+      "headers": {
+        "Authorization": "Bearer stx_live_YOUR_KEY_HERE"
+      }
+    }
+
+  }
+}
